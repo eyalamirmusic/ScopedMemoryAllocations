@@ -61,6 +61,14 @@ void operator delete(void* ptr) noexcept
 void operator delete[](void* ptr) noexcept
 { free(ptr); }
 
+// The sized forms, so that a compiler with -Wsized-deallocation (on by default
+// in gcc for C++14 and later) sees them replaced alongside the unsized ones.
+void operator delete(void* ptr, std::size_t) noexcept
+{ operator delete(ptr); }
+
+void operator delete[](void* ptr, std::size_t) noexcept
+{ operator delete[](ptr); }
+
 void operator delete(void* ptr, std::align_val_t) noexcept
 { free(ptr); }
 
