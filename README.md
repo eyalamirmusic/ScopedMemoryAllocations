@@ -15,7 +15,7 @@ void audioCallback(float* out, int frames)
 }
 ```
 
-The library hooks `malloc` / `calloc` / `realloc` / `free` and the global `new` / `delete` operators, so violations are caught **anywhere on the thread** — including inside third-party libraries you don't control. The default hook asserts; install your own to log, record, or trap.
+The library hooks `malloc` / `calloc` / `realloc` / `free` and the global `new` / `delete` operators, so violations are caught **anywhere on the thread** — including inside third-party libraries you don't control. On macOS and iOS it also observes the system allocator itself (libmalloc's `malloc_logger`), so allocations made inside system libraries and frameworks (Objective-C, CoreFoundation, Metal, ...) count too. The default hook asserts; install your own to log, record, or trap.
 
 The ban is `thread_local`, so flagging the audio thread doesn't affect the message thread.
 
@@ -65,6 +65,8 @@ EA::Allocations::setViolationHandler({});  // empty restores the default
 
 The handler runs with allocation **temporarily re-enabled** on the current thread, so it can freely allocate (logging, formatting, capturing a stack trace) without recursing into itself.
 
+On macOS and iOS an allocation is reported from inside the system allocator, once the memory has been handed out, so a stack trace taken in the handler starts with a few allocator frames. `free(nullptr)` does nothing there and isn't reported.
+
 This is what makes the library testable: install a handler that bumps a counter, run the code under test, assert the counter went up. See `Tests/Tests.cpp` for examples.
 
 ## Disabling interposition
@@ -76,7 +78,7 @@ Interposition is controlled by the `SCOPED_ALLOCATIONS_TEST` CMake option shown 
 
 In both cases the API still compiles and links — calls just don't intercept anything, so cross-platform code needs no `#ifdef` chains.
 
-Treat this as a global, project-wide switch rather than a per-target one. Interposing every `malloc` / `free` / `new` / `delete` adds a `dlsym` lookup and a thread-local check to every allocation in the process, which is significant overhead — you usually want it on for a focused debug/CI profile and off everywhere else, not toggled per consumer.
+Treat this as a global, project-wide switch rather than a per-target one. Interposing every `malloc` / `free` / `new` / `delete` adds a thread-local check to every allocation in the process (on Apple platforms, those made inside system libraries included) and a lookup of the real function the first time each is called, which is significant overhead — you usually want it on for a focused debug/CI profile and off everywhere else, not toggled per consumer.
 
 ## Building and running the tests
 
