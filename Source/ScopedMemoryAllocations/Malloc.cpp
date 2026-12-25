@@ -1,6 +1,7 @@
 #ifdef EA_SCOPED_ALLOCATIONS_TEST
 
 #include "Allocations.h"
+#include "AllocStatus.h"
 #include "Malloc.h"
 
 #include <cstdlib>
@@ -17,7 +18,8 @@ template <typename FuncType, typename FindFunc, typename... Args>
 auto callMem(FuncType& func, FindFunc find, Args&&... args)
 {
     initFunc(func, find);
-    if (!EA::Allocations::isAllowedToAllocate())
+    if (EA::Allocations::interposersReport()
+        && !EA::Allocations::isAllowedToAllocate())
         EA::Allocations::onAllocationViolation();
     return func(std::forward<Args>(args)...);
 }

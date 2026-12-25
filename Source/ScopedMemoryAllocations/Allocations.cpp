@@ -1,16 +1,11 @@
 #include "Allocations.h"
+#include "AllocStatus.h"
 
 #include <cassert>
 #include <utility>
 
 namespace EA::Allocations
 {
-
-bool& getAllocStatus()
-{
-    thread_local auto canAlloc = true;
-    return canAlloc;
-}
 
 ViolationHandler defaultHandler()
 {
@@ -32,18 +27,17 @@ bool isAllowedToAllocate()
 { return getAllocStatus(); }
 
 void setAllowedToAllocate(bool canAllocate)
-{ getAllocStatus() = canAllocate; }
+{ setAllocStatus(canAllocate); }
 
 void setViolationHandler(ViolationHandler handler)
 { getHandler() = handler ? std::move(handler) : defaultHandler(); }
 
 void onAllocationViolation()
 {
-    auto& flag = getAllocStatus();
-    const auto previous = flag;
-    flag = true;
+    const auto previous = getAllocStatus();
+    setAllocStatus(true);
     getHandler()();
-    flag = previous;
+    setAllocStatus(previous);
 }
 
 ScopedSetter::ScopedSetter()
